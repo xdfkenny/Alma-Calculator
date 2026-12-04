@@ -54,7 +54,7 @@ test("demo state is internally consistent", () => {
   assert.equal(state.summary.ib.diploma.status, "eligible");
   assert.equal(state.summary.ib.diploma.hlCount, 3);
   assert.equal(state.summary.ib.diploma.slCount, 3);
-  assert.equal(state.classes.filter((entry) => entry.included).length, 7);
+  assert.equal(state.classes.filter((entry) => entry.included).length, 8);
   assert.equal(state.yearComparison.previous.gpa, 3.23);
   assert.equal(state.summary.gradeAverage, 5.0);
   assert.equal(state.summary.gradeAverageCount, 7);

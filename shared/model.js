@@ -2131,8 +2131,8 @@
       demoClass({
         classId: "dp-business",
         className: "DP Business Management 11",
-        classCode: "BM11B",
-        teacherName: "Ricardo Millán",
+        classCode: "BUS11",
+        teacherName: "Ms. Rivera",
         periodLabel: "B4",
         percent: 68,
         finalMastery: 5,
@@ -2146,8 +2146,8 @@
       demoClass({
         classId: "dp-english",
         className: "DP English B1",
-        classCode: "ENG B2-A",
-        teacherName: "Oriana Escalona",
+        classCode: "ENG11",
+        teacherName: "Mr. Chen",
         periodLabel: "A4",
         percent: 74,
         finalMastery: 5,
@@ -2162,8 +2162,8 @@
       demoClass({
         classId: "dp-physics",
         className: "DP Physics 1",
-        classCode: "PHY 10A",
-        teacherName: "Clementina Arabia",
+        classCode: "PHY11",
+        teacherName: "Ms. Patel",
         periodLabel: "A1",
         percent: 80,
         finalMastery: 6,
@@ -2178,8 +2178,8 @@
       demoClass({
         classId: "dp-chemistry",
         className: "DP Chemistry 1",
-        classCode: "Chem DP 1A",
-        teacherName: "Alejandro Ghysbrecht",
+        classCode: "CHE11",
+        teacherName: "Mr. Laurent",
         periodLabel: "A3",
         percent: 63,
         finalMastery: 4,
@@ -2194,8 +2194,8 @@
       demoClass({
         classId: "dp-math",
         className: "DP Math Analysis & Approaches 1",
-        classCode: "mathDP",
-        teacherName: "Pablo Navas",
+        classCode: "MAT11",
+        teacherName: "Ms. Novak",
         periodLabel: "B3",
         percent: 65,
         finalMastery: 5,
@@ -2210,8 +2210,8 @@
       demoClass({
         classId: "dp-spanish",
         className: "DP Spanish LL 1",
-        classCode: "SP 1-A",
-        teacherName: "Jordi Tur",
+        classCode: "SPA11",
+        teacherName: "Mr. Silva",
         periodLabel: "A2",
         percent: 63,
         finalMastery: 4,
@@ -2224,10 +2224,19 @@
         ]
       }),
       demoClass({
+        classId: "dp-cas",
+        className: "DP CAS 11th Grade",
+        classCode: "CAS11",
+        teacherName: "Mr. Laurent",
+        periodLabel: "",
+        percent: null,
+        finalMastery: null
+      }),
+      demoClass({
         classId: "dp-music",
         className: "HS Music 11-12",
-        classCode: "M11",
-        teacherName: "Silvestre Rojas",
+        classCode: "MUS11",
+        teacherName: "Ms. Brooks",
         periodLabel: "B1",
         percent: 92,
         finalMastery: 6,
@@ -2248,18 +2257,19 @@
       "dp-chemistry": { included: true, program: "dp", level: "SL", credits: 1, countsForDiploma: true },
       "dp-math": { included: true, program: "dp", level: "SL", credits: 1, countsForDiploma: true },
       "dp-spanish": { included: true, program: "dp", level: "SL", credits: 1, countsForDiploma: true },
+      "dp-cas": { included: true, program: "dp", level: "", credits: 1, countsForDiploma: true },
       "dp-music": { included: true, program: "dp", level: "SL", credits: 1, countsForDiploma: false }
     };
 
     const previousClasses = [
-      ["MYP Math 10", 19, "Pablo Navas"],
-      ["MYP English 10", 19, "Cynthia Seddoh"],
-      ["MYP Science 10", 20, "Alejandro Ghysbrecht"],
-      ["MYP Humanities 10", 17, "Ricardo Millán"],
-      ["MYP Español 10", 16, "Jordi Tur"],
-      ["MYP Art Foundations 10", 19, "Francois Kammo"],
-      ["MYP Design 10", 21, "Howard Gonzalez"],
-      ["MYP Physical & Health Education 10", 19, "Alfredo Marín"]
+      ["MYP Math 10", 19, "Ms. Novak"],
+      ["MYP English 10", 19, "Ms. Adeyemi"],
+      ["MYP Science 10", 20, "Mr. Laurent"],
+      ["MYP Humanities 10", 17, "Ms. Rivera"],
+      ["MYP Español 10", 16, "Mr. Silva"],
+      ["MYP Art Foundations 10", 19, "Mr. Dubois"],
+      ["MYP Design 10", 21, "Ms. Kim"],
+      ["MYP Physical & Health Education 10", 19, "Mr. Costa"]
     ].map(([className, total, teacherName], index) => {
       const criteria = mypCriteriaFromTotal(total);
       return demoClass({
