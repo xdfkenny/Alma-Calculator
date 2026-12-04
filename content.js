@@ -2,14 +2,15 @@
   if (window.__almaGpaContentLoaded) return;
   window.__almaGpaContentLoaded = true;
 
-  const ALMA_ORIGIN = "https://ciccaracas.getalma.com";
   const CLASS_URL_RE = /\/home\/class\/([^/?#]+)/;
+  const GRADE_KEY_TIMEOUT_MS = 5000;
+  const GRADE_KEY_CACHE = new Map();
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     handleContentMessage(message)
       .then(sendResponse)
       .catch((error) => {
-        console.error("Alma GPA content error:", error);
+        console.error("Alma content error:", error);
         sendResponse({
           ok: false,
           error: error?.message || "Unexpected Alma page error"
@@ -39,13 +40,15 @@
     }
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Session and login                                                  */
+  /* ------------------------------------------------------------------ */
+
   function detectSessionState() {
-    const loginRequired = isLoginPage();
-    const rateLimited = isRateLimitedPage();
     return {
       ok: true,
-      loginRequired,
-      rateLimited,
+      loginRequired: isLoginPage(),
+      rateLimited: isRateLimitedPage(),
       url: location.href,
       title: document.title
     };
@@ -70,7 +73,7 @@
       return {
         ok: false,
         otpRequired: true,
-        error: "Alma is asking for a one-time passcode."
+        error: "Alma is asking for a one-time passcode. Complete it in the Alma tab, then sync again."
       };
     }
 
@@ -83,7 +86,7 @@
       if (form) {
         form.requestSubmit ? form.requestSubmit() : form.submit();
       } else {
-        throw new Error("Could not find Alma login submit button.");
+        throw new Error("Could not find the Alma login button.");
       }
     } else {
       submit.click();
@@ -92,9 +95,17 @@
     return { ok: true, loginRequired: true, message: "Login submitted." };
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Class discovery                                                    */
+  /* ------------------------------------------------------------------ */
+
   function discoverClasses() {
-    const anchors = Array.from(document.querySelectorAll("a[href]"));
+    const scope = document.querySelector("table.student-classes.current-classes")
+      || document.querySelector("table.student-classes")
+      || document;
+    const anchors = Array.from(scope.querySelectorAll("a[href*='/home/class/']"));
     const classMap = new Map();
+    const activeYear = detectActiveSchoolYear();
 
     anchors.forEach((anchor) => {
       const absoluteUrl = new URL(anchor.getAttribute("href"), location.origin);
@@ -104,23 +115,33 @@
       if (!absoluteUrl.searchParams.has("back")) {
         absoluteUrl.searchParams.set("back", "/home/schedule");
       }
+
+      const row = anchor.closest("tr");
       const contextElement = getMeaningfulContextElement(anchor);
       const context = cleanText(contextElement?.innerText || anchor.innerText || "");
-      const className = extractClassNameFromContext(contextElement) ||
-        extractClassNameFromAnchor(anchor) ||
-        extractLikelyClassName(context) ||
-        `Class ${identity.routeClassId}`;
-      const teacherName = extractTeacherName(contextElement) || extractTeacherName(context);
-      const activeYear = detectActiveSchoolYear();
+      const className = extractClassNameFromScheduleAnchor(anchor)
+        || extractClassNameFromContext(contextElement)
+        || extractClassNameFromAnchor(anchor)
+        || extractLikelyClassName(context)
+        || `Class ${identity.routeClassId}`;
+      const teacherName = extractTeacherFromRow(row)
+        || extractTeacherName(contextElement)
+        || extractTeacherName(context);
+      const scheduleGrade = extractScheduleGrade(row);
 
       classMap.set(identity.classId, {
         ...identity,
         className,
+        classCode: extractClassCodeFromScheduleAnchor(anchor),
         teacherName,
         url: absoluteUrl.href,
-        periodLabel: extractPeriodLabel(anchor) || identity.periodLabel,
+        periodLabel: extractPeriodFromRow(row) || identity.periodLabel,
+        terms: extractTermsFromRow(row),
         yearLabel: activeYear?.label || "",
-        yearKey: activeYear?.key || ""
+        yearKey: activeYear?.key || "",
+        schedulePercent: scheduleGrade.percent,
+        scheduleScore: scheduleGrade.score,
+        scheduleScale: scheduleGrade.scale
       });
     });
 
@@ -131,7 +152,65 @@
     };
   }
 
-  function extractClassGrades(classInfo) {
+  function extractClassNameFromScheduleAnchor(anchor) {
+    if (!anchor?.cloneNode) return "";
+    const clone = anchor.cloneNode(true);
+    clone.querySelectorAll("small, .dimmed").forEach((node) => node.remove());
+    const text = cleanText(clone.textContent);
+    return isUsableClassName(text) ? text : "";
+  }
+
+  function extractClassCodeFromScheduleAnchor(anchor) {
+    const text = cleanText(anchor?.querySelector("small.dimmed, small")?.textContent || "");
+    const match = text.match(/\[([^\]]+)\]/);
+    return match ? cleanText(match[1]) : "";
+  }
+
+  function extractTeacherFromRow(row) {
+    if (!row?.querySelector) return "";
+    const cell = row.querySelector("td.teacher, .teacher.snug, [class*='teacher' i]");
+    return cleanText(cell?.textContent || "").replace(/\s*send message\s*/i, "").trim();
+  }
+
+  function extractPeriodFromRow(row) {
+    if (!row?.querySelector) return "";
+    const cells = Array.from(row.children);
+    // The schedule cell is the third column on Alma's class table. Avoid the
+    // class-name cell, which often contains codes such as "ENG B2-A".
+    const scheduleCell = cells[2] && cells[2].tagName === "TD" ? cells[2] : null;
+    const text = cleanText(scheduleCell?.textContent || "");
+    const match = text.match(/\b([A-H][1-8])\b/);
+    return match ? match[1] : "";
+  }
+
+  function extractTermsFromRow(row) {
+    if (!row?.querySelector) return [];
+    const cells = Array.from(row.children);
+    // Alma's second column contains the term list, usually "S1, S2".
+    const termCell = cells[1] && cells[1].tagName === "TD" ? cells[1] : null;
+    const text = cleanText(termCell?.textContent || "");
+    const matches = text.match(/\b(?:S|Q|T)[1-4]\b/gi) || [];
+    return Array.from(new Set(matches.map((match) => match.toUpperCase())));
+  }
+
+  function extractScheduleGrade(row) {
+    if (!row?.querySelector) return { percent: null, score: null, scale: null };
+    const cells = Array.from(row.querySelectorAll("td"));
+    const text = cleanText(cells.map((cell) => cell.innerText || cell.textContent).join(" "));
+    const match = text.match(/(\d+(?:[.,]\d+)?)\s*\(\s*(\d+(?:[.,]\d+)?)\s*%\s*\)/);
+    if (!match) return { percent: null, score: null, scale: null };
+    return {
+      score: toNullableNumber(match[1]),
+      percent: toNullableNumber(match[2]),
+      scale: "ib7"
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Class grade extraction                                             */
+  /* ------------------------------------------------------------------ */
+
+  async function extractClassGrades(classInfo) {
     if (isRateLimitedPage()) {
       return {
         ok: false,
@@ -142,184 +221,232 @@
 
     const pageText = cleanText(document.body?.innerText || "");
     const title = extractClassTitle(classInfo);
-    const masteryRoot = findMasteryRoot() || document.body;
-    const masteryText = cleanText(masteryRoot?.innerText || pageText);
-    const criteria = extractCriteria(masteryRoot, masteryText);
-    const maxScore = detectMaxScore(masteryText, criteria, title);
-    const finalMastery = extractFinalMastery(masteryText);
+    const gradeKey = await extractGradingKey(document);
+    const categories = extractCategories(document);
+    const inProgress = extractInProgressGrade(document);
+    const myp = extractMypCriteria(document);
+    const criteria = extractCriteria(document, pageText, categories, myp);
+    const scale = gradeKey?.scale
+      || (isMypTitle(title)
+        ? "myp8"
+        : isFiniteNumber(inProgress?.score) && inProgress.score > 7
+          ? "percent"
+          : "ib7");
+    const program = detectProgramFromText(title, classInfo.className, gradeKey);
+    const coreRole = detectCoreRole(`${title} ${classInfo.className}`);
+    const percent = inProgress?.percent ?? weightedPercent(categories) ?? schedulePercent(classInfo);
+    const mypTotal = scale === "myp8" ? sumCriteria(criteria) : null;
+    const finalMastery = inProgress?.score ?? (scale === "myp8" ? mypGradeFromTotal(mypTotal) : extractFinalMastery(pageText));
+    const maxScore = scale === "myp8" ? 8 : scale === "ib7" ? 7 : 100;
 
     return {
       ok: true,
       grade: {
         ...parseClassIdentity(location.href),
         classId: classInfo.classId || parseClassIdentity(location.href)?.classId || extractClassIdFromUrl(location.href),
-        className: title,
+        className: title || classInfo.className || "Untitled class",
+        classCode: classInfo.classCode || "",
         teacherName: extractTeacherName(document) || classInfo.teacherName || extractTeacherName(pageText),
         url: location.href,
         periodLabel: extractSelectedPeriodLabel() || classInfo.periodLabel || "",
+        terms: Array.isArray(classInfo.terms) ? classInfo.terms : [],
         yearLabel: detectActiveSchoolYear()?.label || classInfo.yearLabel || "",
         yearKey: detectActiveSchoolYear()?.key || classInfo.yearKey || "",
         criteria,
-        isIB: /\bIB\b/i.test(`${title} ${masteryText}`) || maxScore === 7,
+        categories,
+        percent: isFiniteNumber(percent) ? percent : null,
+        isIB: program === "dp",
+        program,
+        coreRole,
+        letterGrade: coreRole === "tok" || coreRole === "ee" ? inProgress?.letter || null : null,
+        scale,
+        gradeKey,
         maxScore,
-        finalMastery
+        finalMastery,
+        mypTotal,
+        gradeUpdatedLabel: inProgress?.updatedLabel || "",
+        source: "alma"
       }
     };
   }
 
-  async function discoverSchoolYears() {
-    await openSchoolYearMenu();
+  function isMypTitle(title) {
+    return /\bMYP\b|\bPYP\b/i.test(String(title || ""));
+  }
 
-    const activeYear = detectActiveSchoolYear();
-    const options = Array.from(document.querySelectorAll("a[href], button, [role='menuitem'], li, option"))
-      .map((element, index) => {
-        const label = extractYearLabel(cleanText(element.textContent || element.getAttribute("aria-label") || ""));
-        if (!label) return null;
+  function detectCoreRole(text) {
+    const value = String(text || "");
+    if (/\btheory\s+of\s+knowledge\b|\bTOK\b/i.test(value)) return "tok";
+    if (/\bextended\s+essay\b|\bEE\b/i.test(value)) return "ee";
+    if (/\bcreativity\s*,?\s*activity\s*,?\s*service\b|\bCAS\b/i.test(value)) return "cas";
+    return null;
+  }
 
-        const url = element.matches("a[href]")
-          ? new URL(element.getAttribute("href"), location.origin).href
-          : "";
+  function detectProgramFromText(title, scheduledName, gradeKey) {
+    const text = `${title || ""} ${scheduledName || ""}`;
+    if (/\b(?:IB\s*)?DP\b|\bDiploma\b|\bIB\b/i.test(text)) return "dp";
+    if (/\bMYP\b|\bPYP\b/i.test(text)) return "myp";
+    if (gradeKey?.scale === "ib7") return "dp";
+    if (gradeKey?.scale === "myp8") return "myp";
+    return "school";
+  }
 
-        return {
-          key: yearKey(label, url || String(index)),
-          label,
-          url,
-          index,
-          active: activeYear?.label === label || element.matches(".selected, .active, [aria-selected='true']")
-        };
-      })
-      .filter(Boolean);
+  function schedulePercent(classInfo) {
+    return toNullableNumber(classInfo.schedulePercent);
+  }
 
-    const unique = new Map();
-    options.forEach((option) => {
-      unique.set(option.key, option);
+  // New Alma layout (2026-2027+): category totals replace the mastery matrix.
+  function extractCategories(root) {
+    const nodes = Array.from(root?.querySelectorAll(".category-totals .category-total, .category-total") || []);
+    if (!nodes.length) return [];
+
+    const byKey = new Map();
+    nodes.forEach((node) => {
+      const rawName = cleanText(node.querySelector(".name, h5, h4, h6")?.textContent || "");
+      if (!rawName) return;
+
+      const { letter, name } = splitCategoryLabel(rawName);
+      const key = (letter || slugify(name)).toLowerCase();
+      if (!key || byKey.has(key)) return;
+
+      const scoreText = cleanText(node.querySelector(".score")?.textContent || "");
+      const percentText = cleanText(node.querySelector(".score .percent, .percent")?.textContent || "") || scoreText;
+      const weightText = cleanText(node.querySelector(".weight")?.textContent || "");
+
+      byKey.set(key, {
+        key,
+        letter,
+        name,
+        score: toNullableNumber(scoreText),
+        percent: toNullableNumber(percentText),
+        weight: toNullableNumber(weightText)
+      });
     });
 
-    if (activeYear?.key && !unique.has(activeYear.key)) {
-      unique.set(activeYear.key, { ...activeYear, active: true, url: "" });
+    return Array.from(byKey.values());
+  }
+
+  function splitCategoryLabel(rawName) {
+    const clean = cleanText(rawName);
+    const punctuated = clean.match(/^([A-D])\s*[:\-–.]\s*(.+)$/i);
+    if (punctuated) return { letter: punctuated[1].toUpperCase(), name: cleanText(punctuated[2]) };
+
+    // Alma sometimes drops the colon: "A Knowledge/Understanding".
+    const spaced = clean.match(/^([A-D])\s+([A-ZÁÉÍÓÚÑ][\w\s/&'’().:-]{1,})$/);
+    if (spaced) return { letter: spaced[1].toUpperCase(), name: cleanText(spaced[2]) };
+    if (/^[A-D]$/i.test(clean)) return { letter: clean.toUpperCase(), name: clean.toUpperCase() };
+    return { letter: null, name: clean };
+  }
+
+  function extractInProgressGrade(root) {
+    const container = root?.querySelector(".current-grade");
+    if (!container) return null;
+
+    const percent = toNullableNumber(container.querySelector(".percent")?.textContent || "");
+    const gradeElement = container.querySelector(".grade");
+
+    let score = null;
+    let letter = null;
+    if (gradeElement) {
+      const clone = gradeElement.cloneNode(true);
+      clone.querySelectorAll("small, button, .percent, .expandable-toggle").forEach((node) => node.remove());
+      const gradeText = cleanText(clone.textContent);
+      score = toNullableNumber(gradeText);
+      if (score === null) {
+        letter = gradeText.match(/\b([A-E])\b/i)?.[1]?.toUpperCase() || null;
+      }
     }
 
+    if (score === null) {
+      score = toNullableNumber(cleanText(container.textContent || ""));
+    }
+
+    if (score === null && percent === null && !letter) return null;
+
     return {
-      ok: true,
-      activeYear,
-      years: Array.from(unique.values()).sort(sortYearsDescending)
+      score,
+      percent,
+      letter,
+      updatedLabel: cleanText(container.querySelector(".updated")?.textContent || "").replace(/^as of\s*/i, "")
     };
   }
 
-  async function selectSchoolYear(year) {
-    if (year.url) {
-      location.href = year.url;
-      return { ok: true, navigating: true };
+  function weightedPercent(categories) {
+    const scored = (categories || []).filter((category) => isFiniteNumber(category.percent));
+    if (!scored.length) return null;
+
+    const weighed = scored.filter((category) => isFiniteNumber(category.weight) && category.weight > 0);
+    if (weighed.length) {
+      const totalWeight = weighed.reduce((total, category) => total + category.weight, 0);
+      return weighed.reduce((total, category) => total + category.percent * category.weight, 0) / totalWeight;
     }
 
-    await openSchoolYearMenu();
-    const target = Array.from(document.querySelectorAll("a[href], button, [role='menuitem'], li"))
-      .find((element) => {
-        const label = extractYearLabel(cleanText(element.textContent || element.getAttribute("aria-label") || ""));
-        return label && (label === year.label || yearKey(label) === year.key);
+    return scored.reduce((total, category) => total + category.percent, 0) / scored.length;
+  }
+
+  function extractMypCriteria(root) {
+    const tables = Array.from(root?.querySelectorAll("table.gradebook-proficiency, table.gradebook") || []);
+    const result = { criteria: { A: null, B: null, C: null, D: null }, source: "" };
+
+    for (const table of tables) {
+      const headerCells = Array.from(table.querySelectorAll("thead th"));
+      const masteryIndex = headerCells.findIndex((cell) => /mastery\s*level|nivel\s*de\s*maestr/i.test(cleanText(cell.textContent)));
+      const rows = Array.from(table.querySelectorAll("tbody tr"));
+
+      rows.forEach((row) => {
+        const firstCell = cleanText(row.children[0]?.textContent || "");
+        const criterion = firstCell.match(/criterion\s*([A-D])\b/i) || firstCell.match(/criterio\s*([A-D])\b/i);
+        if (!criterion) return;
+        const letter = criterion[1].toUpperCase();
+        if (result.criteria[letter] !== null) return;
+
+        const cells = Array.from(row.children);
+        let value = null;
+        if (masteryIndex >= 0 && cells[masteryIndex]) {
+          value = toNullableNumber(cells[masteryIndex].textContent);
+        }
+        if (!isCriterionScore(value)) {
+          const numeric = cells
+            .map((cell) => toNullableNumber(cell.textContent))
+            .filter(isCriterionScore);
+          value = numeric.length ? numeric[numeric.length - 1] : null;
+        }
+        if (isCriterionScore(value)) {
+          result.criteria[letter] = value;
+          result.source = masteryIndex >= 0 && cells[masteryIndex] ? "mastery" : "latest";
+        }
       });
-
-    if (!target) {
-      return { ok: false, error: `Could not find school year ${year.label || year.key}.` };
     }
 
-    const clickable = target.closest?.("a, button, [role='button'], [role='menuitem']") ||
-      target.querySelector?.("a, button, [role='button'], [role='menuitem']") ||
-      target;
-    clickable.click();
-    return { ok: true, selected: year };
+    return result;
   }
 
-  function isLoginPage() {
-    const text = `${document.title} ${document.body?.innerText || ""}`.toLowerCase();
-    const hasPassword = Boolean(findPasswordInput());
-    const urlLooksLikeLogin = /login|signin|session|account/i.test(location.href);
-    const copyLooksLikeLogin = /\blog in\b|\bsign in\b|username|password/i.test(text);
-    const authenticatedMarkers = /schedule|classes|attendance|assignments|dashboard/i.test(text) &&
-      location.pathname.includes("/home");
-
-    return hasPassword && (urlLooksLikeLogin || copyLooksLikeLogin) && !authenticatedMarkers;
-  }
-
-  function isRateLimitedPage() {
-    const text = `${document.title} ${document.body?.innerText || ""}`.toLowerCase();
-    return /\b429\b|too many requests|rate limit|try again later/i.test(text);
-  }
-
-  function findUsernameInput() {
-    const selectors = [
-      "input[name='username']",
-      "input[name='email']",
-      "input[id*='user' i]",
-      "input[name*='user' i]",
-      "input[autocomplete='username']",
-      "input[type='email']",
-      "input[type='text']"
-    ];
-    return firstVisible(selectors.flatMap((selector) => Array.from(document.querySelectorAll(selector))));
-  }
-
-  function findPasswordInput() {
-    return firstVisible(Array.from(document.querySelectorAll("input[type='password']")));
-  }
-
-  function findOtpInput() {
-    return firstVisible(Array.from(document.querySelectorAll("input[name='otp'], input[id*='otp' i], input[autocomplete='one-time-code']")));
-  }
-
-  function findSubmitControl(usernameInput, passwordInput) {
-    const form = passwordInput.closest("form") || usernameInput.closest("form");
-    const candidates = [
-      ...(form ? Array.from(form.querySelectorAll("button, input[type='submit'], input[type='button']")) : []),
-      ...Array.from(document.querySelectorAll("button, input[type='submit'], input[type='button']"))
-    ];
-
-    return firstVisible(candidates.filter((element) => {
-      const text = cleanText(element.textContent || element.value || element.getAttribute("aria-label") || "");
-      const type = (element.getAttribute("type") || "").toLowerCase();
-      return type === "submit" || /log in|login|sign in|submit|entrar|iniciar/i.test(text);
-    }));
-  }
-
-  function findMasteryRoot() {
-    const explicitRoots = Array.from(document.querySelectorAll([
-      "[class*='mastery' i]",
-      "[id*='mastery' i]",
-      "[class*='criterion' i]",
-      "[id*='criterion' i]",
-      "[data-testid*='mastery' i]",
-      "[data-testid*='criterion' i]"
-    ].join(",")));
-
-    const explicitRoot = explicitRoots.find((element) => {
-      const text = cleanText(element.innerText);
-      return /mastery|maestr[ií]a|criterion|criterio|criteria/i.test(text) && /\d/.test(text);
-    });
-    if (explicitRoot) return explicitRoot;
-
-    const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4, h5, h6, [role='heading'], .header, .title"));
-    const masteryHeading = headings.find((heading) => {
-      return /mastery|maestr[ií]a|criteria|criterio|criterion|criterios/i.test(cleanText(heading.textContent));
-    });
-
-    if (masteryHeading) {
-      return climbToDenseRegion(masteryHeading);
-    }
-
-    const allElements = Array.from(document.querySelectorAll("section, article, main, table, [role='table'], [class*='mastery' i], [id*='mastery' i]"));
-    return allElements.find((element) => {
-      const text = cleanText(element.innerText);
-      return /mastery|maestr[ií]a|criterion|criterio/i.test(text) && /(^|\b)[ABCD](\b|:)/.test(text);
-    });
-  }
-
-  function extractCriteria(root, fallbackText) {
+  function extractCriteria(root, fallbackText, categories = [], myp = { criteria: {} }) {
     const criteria = { A: null, B: null, C: null, D: null };
 
-    extractMasteryLevelColumn(root, criteria);
-    extractFromTables(root, criteria);
-    extractFromNearbyText(root, criteria);
-    extractFromText(fallbackText, criteria);
+    // Category totals are authoritative on the new Alma layout.
+    categories.forEach((category) => {
+      if (!category.letter || criteria[category.letter] !== null) return;
+      if (isFiniteNumber(category.score)) criteria[category.letter] = category.score;
+    });
+
+    // Legacy MYP mastery matrix. The final "Mastery Level" column is the
+    // teacher's current level; per-assignment columns are only a fallback.
+    ["A", "B", "C", "D"].forEach((letter) => {
+      if (criteria[letter] === null && isCriterionScore(myp?.criteria?.[letter])) {
+        criteria[letter] = myp.criteria[letter];
+      }
+    });
+
+    // The new Category Totals layout is authoritative. Running the legacy
+    // text scrapers over it can pick up stray numbers from buttons, weights,
+    // or assignment rows, so only use them when there are no categories.
+    if (!categories.length) {
+      extractMasteryLevelColumn(root, criteria);
+      extractFromTables(root, criteria);
+      extractFromNearbyText(root, criteria);
+      extractFromText(fallbackText, criteria);
+    }
 
     return criteria;
   }
@@ -334,7 +461,7 @@
 
       const rows = Array.from(table.querySelectorAll("tbody tr"));
       rows.forEach((row) => {
-        const rowHeader = cleanText(row.querySelector("th, [scope='row']")?.textContent || "");
+        const rowHeader = cleanText(row.querySelector("th, [scope='row']")?.textContent || row.children[0]?.textContent || "");
         const criterion = detectCriterionLabel(rowHeader);
         if (!criterion || criteria[criterion] !== null) return;
 
@@ -342,9 +469,7 @@
         const masteryCell = cells[masteryIndex] || Array.from(row.querySelectorAll("td")).at(-1);
         const masteryValue = extractCellScore(masteryCell);
 
-        if (masteryValue !== null) {
-          criteria[criterion] = masteryValue;
-        }
+        if (masteryValue !== null) criteria[criterion] = masteryValue;
       });
     });
   }
@@ -402,10 +527,10 @@
 
   function detectCriterionLabel(text) {
     const clean = cleanText(text);
-    const match = clean.match(/(?:criterion|criteria|criterio)\s*([ABCD])\b/i) ||
-      clean.match(/\b([ABCD])\s*[-–]\s*[A-ZÁÉÍÓÚÑ]/i) ||
-      clean.match(/\b([ABCD])\s*[:\-–]\s*(?:\d|score|grade|nota)/i) ||
-      clean.match(/^([ABCD])$/i);
+    const match = clean.match(/(?:criterion|criteria|criterio)\s*([ABCD])\b/i)
+      || clean.match(/\b([ABCD])\s*[-–]\s*[A-ZÁÉÍÓÚÑ]/i)
+      || clean.match(/\b([ABCD])\s*[:\-–]\s*(?:\d|score|grade|nota)/i)
+      || clean.match(/^([ABCD])$/i);
     return match ? match[1].toUpperCase() : null;
   }
 
@@ -445,16 +570,6 @@
       .some((cell) => /mastery\s*level|nivel\s*de\s*maestr/i.test(cleanText(cell.textContent)));
   }
 
-  function detectMaxScore(text, criteria, title) {
-    const combined = `${title} ${text}`;
-    if (/\bIB\b/i.test(combined) || /\/\s*7\b/.test(combined)) return 7;
-    if (/\/\s*8\b/.test(combined)) return 8;
-
-    const scores = Object.values(criteria).filter((value) => typeof value === "number");
-    if (scores.some((value) => value > 7)) return 8;
-    return 8;
-  }
-
   function extractFinalMastery(text) {
     const patterns = [
       /(?:final|overall|current|promedio|average|mastery)[^\d]*(\d+(?:[.,]\d+)?)(?:\s*\/\s*(?:7|8))?/i,
@@ -469,11 +584,11 @@
     const almaHeaderTitle = extractClassNameFromContext(document);
     if (almaHeaderTitle) return almaHeaderTitle;
 
-    const heading = Array.from(document.querySelectorAll("h1, h2, h3, [role='heading']"))
+    const heading = Array.from(document.querySelectorAll(".class-header h1, .class-header h2, .class-header h3, h1, h2, h3, [role='heading']"))
       .map((element) => cleanText(element.textContent))
       .find(isUsableClassName);
 
-    return heading || classInfo.className || "Untitled class";
+    return heading || cleanText(classInfo.className) || "Untitled class";
   }
 
   function extractPeriodLabel(anchor) {
@@ -484,9 +599,17 @@
   }
 
   function extractSelectedPeriodLabel() {
-    const selected = cleanText(document.querySelector(".sc-tabmenu .pure-menu-selected a, .sc-tabmenu [aria-selected='true']")?.textContent);
-    if (selected) return selected;
+    const selected = cleanText(document.querySelector(".sc-tabmenu .pure-menu-selected > a, .sc-tabmenu .pure-menu-selected a, .sc-tabmenu [aria-selected='true']")?.textContent);
+    if (selected && /^[A-H][1-8]$/i.test(selected)) return selected.toUpperCase();
+
     const identity = parseClassIdentity(location.href);
+    if (identity?.periodId) {
+      const matchingTab = Array.from(document.querySelectorAll(".sc-tabmenu a[href]"))
+        .find((anchor) => String(anchor.getAttribute("href") || "").includes(`period=${identity.periodId}`));
+      const label = cleanText(matchingTab?.textContent);
+      if (label) return label;
+    }
+
     return identity?.periodLabel || "";
   }
 
@@ -525,15 +648,15 @@
 
   function isUsableClassName(text) {
     const clean = cleanText(text);
-    return clean.length > 2 &&
-      !/^(S\d|Q\d|T\d|P\d|semester \d|announcements?|students?|send message|message|roster)$/i.test(clean) &&
-      !/mastery|maestr[ií]a|dashboard|teacher|profesor|room|period|schedule|view|open|criteria|criterio/i.test(clean) &&
-      !/^\d/.test(clean);
+    return clean.length > 2
+      && !/^(S\d|Q\d|T\d|P\d|semester \d|announcements?|students?|send message|message|roster)$/i.test(clean)
+      && !/mastery|maestr[ií]a|dashboard|teacher|profesor|room|period|schedule|view|open|criteria|criterio/i.test(clean)
+      && !/^\d/.test(clean);
   }
 
   function extractTeacherName(source) {
     if (source?.querySelector) {
-      const teacher = cleanText(source.querySelector(".class-header .teacher .fn, .teacher .fn, .class-meta .teacher .fn")?.textContent);
+      const teacher = cleanText(source.querySelector(".class-header .teacher .fn, .teacher .fn, .teacher.snug, td.teacher")?.textContent);
       if (teacher) return teacher;
     }
 
@@ -544,8 +667,8 @@
   }
 
   function getMeaningfulContextElement(anchor) {
-    return anchor.closest("header.class-header, [class*='class-header' i], tr, li, article, section, [role='row'], [class*='class' i], [class*='course' i], [class*='schedule' i]") ||
-      anchor.parentElement;
+    return anchor.closest("header.class-header, [class*='class-header' i], tr, li, article, section, [role='row'], [class*='class' i], [class*='course' i], [class*='schedule' i]")
+      || anchor.parentElement;
   }
 
   function parseClassIdentity(url) {
@@ -563,21 +686,148 @@
     };
   }
 
-  function climbToDenseRegion(element) {
-    let current = element;
-    for (let i = 0; i < 4 && current?.parentElement; i += 1) {
-      current = current.parentElement;
-      const text = cleanText(current.innerText);
-      if (text.length > 80 && /[ABCD]/.test(text) && /\d/.test(text)) {
-        return current;
-      }
-    }
-    return element.parentElement || element;
-  }
-
   function extractClassIdFromUrl(url) {
     const match = String(url).match(CLASS_URL_RE);
     return match ? match[1] : String(url);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Grading key                                                        */
+  /* ------------------------------------------------------------------ */
+
+  async function extractGradingKey(root) {
+    const link = root?.querySelector("a[href*='/settings/grade-key']");
+    if (!link) return null;
+
+    const href = new URL(link.getAttribute("href"), location.origin).href;
+    if (GRADE_KEY_CACHE.has(href)) return GRADE_KEY_CACHE.get(href);
+
+    try {
+      const response = await fetchWithTimeout(href, GRADE_KEY_TIMEOUT_MS);
+      if (!response.ok) return null;
+      const html = await response.text();
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const key = parseGradingKey(doc, href);
+      if (key) GRADE_KEY_CACHE.set(href, key);
+      return key;
+    } catch {
+      return null;
+    }
+  }
+
+  function parseGradingKey(doc, href) {
+    const title = cleanText(doc.title || "");
+    const table = doc.querySelector("table");
+    if (!table) return null;
+
+    const headers = Array.from(table.querySelectorAll("thead th, tr:first-child th, tr:first-child td"))
+      .map((cell) => cleanText(cell.textContent).toLowerCase());
+    if (!headers.length) return null;
+
+    const gradeIndex = headers.findIndex((header) => /abbr|grade|level|nivel/.test(header));
+    const minIndex = headers.findIndex((header) => /bottom|min|from/.test(header));
+    const maxIndex = headers.findIndex((header) => /top|max|to/.test(header));
+    const scale = /myp/i.test(title) ? "myp8" : "ib7";
+    const boundaries = [];
+
+    Array.from(table.querySelectorAll("tbody tr")).forEach((row) => {
+      const cells = Array.from(row.querySelectorAll("td, th")).map((cell) => cleanText(cell.textContent));
+      if (!cells.length) return;
+      const grade = toNullableNumber(cells[gradeIndex >= 0 ? gradeIndex : 0]);
+      const min = toNullableNumber(cells[minIndex >= 0 ? minIndex : cells.length - 2]);
+      const maxText = cells[maxIndex >= 0 ? maxIndex : cells.length - 1];
+      const max = /∞|infinity/i.test(maxText) ? 100 : toNullableNumber(maxText);
+      if (!isFiniteNumber(grade) || !isFiniteNumber(min)) return;
+      boundaries.push({ grade, min, max: isFiniteNumber(max) ? max : null });
+    });
+
+    if (!boundaries.length) return null;
+    boundaries.sort((a, b) => b.min - a.min);
+
+    return {
+      name: title.replace(/\s*-\s*Colegio.*$/i, "").replace(/^Grading Key:\s*/i, "").trim(),
+      scale,
+      boundaries,
+      href
+    };
+  }
+
+  async function fetchWithTimeout(url, timeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, {
+        credentials: "same-origin",
+        signal: controller.signal,
+        headers: { "Accept": "text/html" }
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* School years                                                       */
+  /* ------------------------------------------------------------------ */
+
+  async function discoverSchoolYears() {
+    let links = scanSchoolYearLinks();
+    if (!links.length) {
+      await openSchoolYearMenu();
+      links = scanSchoolYearLinks();
+    }
+
+    const activeYear = detectActiveSchoolYear();
+    const unique = new Map(links.map((year) => [year.key, year]));
+    if (activeYear?.key && !unique.has(activeYear.key)) {
+      unique.set(activeYear.key, { ...activeYear, active: true, url: "" });
+    }
+
+    return {
+      ok: true,
+      activeYear,
+      years: Array.from(unique.values()).sort(sortYearsDescending)
+    };
+  }
+
+  function scanSchoolYearLinks() {
+    return Array.from(document.querySelectorAll("a[href*='switch-school-year']"))
+      .map((anchor) => {
+        const label = extractYearLabel(cleanText(anchor.textContent || anchor.getAttribute("aria-label") || ""));
+        if (!label) return null;
+        const parent = anchor.closest("li, .pure-menu-item");
+        return {
+          key: yearKey(label),
+          label,
+          url: new URL(anchor.getAttribute("href"), location.origin).href,
+          active: Boolean(parent?.classList?.contains("current")) || parent?.classList?.contains("sy-current") || false
+        };
+      })
+      .filter(Boolean);
+  }
+
+  async function selectSchoolYear(year) {
+    if (year.url) {
+      location.href = year.url;
+      return { ok: true, navigating: true };
+    }
+
+    await openSchoolYearMenu();
+    const target = Array.from(document.querySelectorAll("a[href*='switch-school-year'], a[href], button, [role='menuitem'], li"))
+      .find((element) => {
+        const label = extractYearLabel(cleanText(element.textContent || element.getAttribute("aria-label") || ""));
+        return label && (label === year.label || yearKey(label) === year.key);
+      });
+
+    if (!target) {
+      return { ok: false, error: `Could not find school year ${year.label || year.key}.` };
+    }
+
+    const clickable = target.closest("a, button, [role='button'], [role='menuitem']")
+      || target.querySelector("a, button, [role='button'], [role='menuitem']")
+      || target;
+    clickable.click();
+    return { ok: true, selected: year };
   }
 
   async function openSchoolYearMenu() {
@@ -600,7 +850,7 @@
 
     for (const selector of selectors) {
       const node = document.querySelector(selector);
-      const trigger = node?.closest?.("a, button, [role='button']") || node;
+      const trigger = node?.closest("a, button, [role='button']") || node;
       if (trigger && firstVisible([trigger])) return trigger;
     }
 
@@ -610,22 +860,25 @@
 
   function detectActiveSchoolYear() {
     const candidates = [
+      "li.sy-current.current > a",
+      ".pure-menu-children li.current > a",
+      ".pure-menu-children li.current",
+      "li.sy-current > a",
       ".school-year .selected",
       ".schoolyear .selected",
       "[class*='school-year' i] .selected",
-      "[class*='schoolyear' i] .selected",
-      "[aria-label*='school year' i]",
-      "[aria-label*='Switch school years' i]"
+      "[class*='schoolyear' i] .selected"
     ];
 
     for (const selector of candidates) {
-      const label = extractYearLabel(cleanText(document.querySelector(selector)?.textContent || document.querySelector(selector)?.getAttribute?.("aria-label") || ""));
+      const node = document.querySelector(selector);
+      const label = extractYearLabel(cleanText(node?.textContent || node?.getAttribute?.("aria-label") || ""));
       if (label) return { key: yearKey(label), label };
     }
 
-    const bodyMatch = cleanText(document.body?.innerText || "").match(/\b(20\d{2}\s*[-–/]\s*(?:20)?\d{2})\b/);
+    const bodyMatch = cleanText(document.body?.innerText || "").match(/\b(20\d{2})\s*[-–/]\s*((?:20)?\d{2})\b/);
     if (bodyMatch) {
-      const label = normalizeYearLabel(bodyMatch[1]);
+      const label = normalizeYearLabel(`${bodyMatch[1]}-${bodyMatch[2]}`);
       return { key: yearKey(label), label };
     }
 
@@ -653,7 +906,62 @@
   }
 
   function sortYearsDescending(a, b) {
-    return parseInt((b.label || "").slice(0, 4), 10) - parseInt((a.label || "").slice(0, 4), 10);
+    return parseInt(String(b.label || "").slice(0, 4), 10) - parseInt(String(a.label || "").slice(0, 4), 10);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Small helpers                                                      */
+  /* ------------------------------------------------------------------ */
+
+  function isLoginPage() {
+    const text = `${document.title} ${document.body?.innerText || ""}`.toLowerCase();
+    const hasPassword = Boolean(findPasswordInput());
+    const urlLooksLikeLogin = /login|signin|session|account/i.test(location.href);
+    const copyLooksLikeLogin = /\blog in\b|\bsign in\b|username|password/i.test(text);
+    const authenticatedMarkers = /schedule|classes|attendance|assignments|dashboard/i.test(text)
+      && location.pathname.includes("/home");
+
+    return hasPassword && (urlLooksLikeLogin || copyLooksLikeLogin) && !authenticatedMarkers;
+  }
+
+  function isRateLimitedPage() {
+    const text = `${document.title} ${document.body?.innerText || ""}`.toLowerCase();
+    return /\b429\b|too many requests|rate limit|try again later/i.test(text);
+  }
+
+  function findUsernameInput() {
+    const selectors = [
+      "input[name='username']",
+      "input[name='email']",
+      "input[id*='user' i]",
+      "input[name*='user' i]",
+      "input[autocomplete='username']",
+      "input[type='email']",
+      "input[type='text']"
+    ];
+    return firstVisible(selectors.flatMap((selector) => Array.from(document.querySelectorAll(selector))));
+  }
+
+  function findPasswordInput() {
+    return firstVisible(Array.from(document.querySelectorAll("input[type='password']")));
+  }
+
+  function findOtpInput() {
+    return firstVisible(Array.from(document.querySelectorAll("input[name='otp'], input[id*='otp' i], input[autocomplete='one-time-code']")));
+  }
+
+  function findSubmitControl(usernameInput, passwordInput) {
+    const form = passwordInput.closest("form") || usernameInput.closest("form");
+    const candidates = [
+      ...(form ? Array.from(form.querySelectorAll("button, input[type='submit'], input[type='button']")) : []),
+      ...Array.from(document.querySelectorAll("button, input[type='submit'], input[type='button']"))
+    ];
+
+    return firstVisible(candidates.filter((element) => {
+      const text = cleanText(element.textContent || element.value || element.getAttribute("aria-label") || "");
+      const type = (element.getAttribute("type") || "").toLowerCase();
+      return type === "submit" || /log in|login|sign in|submit|entrar|iniciar/i.test(text);
+    }));
   }
 
   function cleanText(text) {
@@ -672,15 +980,46 @@
     return Number.isFinite(numeric) ? numeric : null;
   }
 
+  function isFiniteNumber(value) {
+    return typeof value === "number" && Number.isFinite(value);
+  }
+
+  function isCriterionScore(value) {
+    return isFiniteNumber(value) && value >= 0 && value <= 8;
+  }
+
+  function sumCriteria(criteria) {
+    const values = ["A", "B", "C", "D"]
+      .map((letter) => criteria?.[letter])
+      .filter(isCriterionScore);
+    return values.length >= 2 ? values.reduce((total, value) => total + value, 0) : null;
+  }
+
+  function mypGradeFromTotal(total) {
+    if (!isFiniteNumber(total)) return null;
+    if (total >= 28) return 7;
+    if (total >= 24) return 6;
+    if (total >= 19) return 5;
+    if (total >= 15) return 4;
+    if (total >= 10) return 3;
+    if (total >= 6) return 2;
+    if (total >= 1) return 1;
+    return 0;
+  }
+
+  function slugify(text) {
+    return cleanText(text).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  }
+
   function firstVisible(elements) {
     return elements.find((element) => {
       if (!element || element.disabled) return false;
       const rect = element.getBoundingClientRect();
       const style = window.getComputedStyle(element);
-      return rect.width > 0 &&
-        rect.height > 0 &&
-        style.visibility !== "hidden" &&
-        style.display !== "none";
+      return rect.width > 0
+        && rect.height > 0
+        && style.visibility !== "hidden"
+        && style.display !== "none";
     });
   }
 

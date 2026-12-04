@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "ALMA Calculator",
-  "description": "Soft Cryo dashboard for Alma mastery grades, IB GPA, and school-year comparisons.",
-  "version": "1.0.0",
+  "name": "Alma Gradebook",
+  "description": "A local-first Alma dashboard with IB Diploma, certificate, MYP, and school-level GPA calculations.",
+  "version": "2.0.0",
   "permissions": ["storage", "activeTab", "scripting", "tabs"],
   "host_permissions": ["https://ciccaracas.getalma.com/*"],
   "action": {
-    "default_title": "ALMA Calculator",
+    "default_title": "Alma Gradebook",
     "default_popup": "popup.html"
   },
   "options_page": "options.html",

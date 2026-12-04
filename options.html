@@ -3,83 +3,315 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ALMA Calculator Options</title>
+    <title>Alma Gradebook Settings</title>
     <link rel="stylesheet" href="options.css">
   </head>
   <body>
     <main class="options-shell">
-      <div class="frost-noise" aria-hidden="true"></div>
-
       <header class="options-header">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 48 48">
-            <path d="M24 3 42.2 13.5v21L24 45 5.8 34.5v-21L24 3Z"></path>
-            <path d="M24 11v26M13.5 17.5l21 13M34.5 17.5l-21 13M16 24h16"></path>
-          </svg>
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40">
+              <path class="brand-filled" d="M20 3.5 35.5 12v16L20 36.5 4.5 28V12L20 3.5Z"></path>
+              <path d="M20 9.5v21M12 15.5l16 10M28 15.5l-16 10M14.5 20h11"></path>
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <p class="eyebrow">Alma Gradebook</p>
+            <h1>Academic settings</h1>
+            <p class="subtitle">Choose your programme, tune the GPA rules, and keep your data on this device.</p>
+          </div>
         </div>
-        <div>
-          <h1>ALMA Calculator Settings</h1>
-          <p>Alma credentials, exclusions, and mastery preferences</p>
-        </div>
+        <span class="status-chip" id="privacyChip">
+          <span class="status-dot"></span>
+          Local only
+        </span>
       </header>
 
-      <section class="panel" aria-labelledby="credentialsTitle">
-        <div class="panel-heading">
-          <h2 id="credentialsTitle">Credentials</h2>
-          <span>Stored locally</span>
-        </div>
+      <div class="layout-grid">
+        <div class="column">
+          <section class="panel" aria-labelledby="profileTitle">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Calculation profile</p>
+                <h2 id="profileTitle">Academic track</h2>
+              </div>
+              <span class="panel-note" id="trackNote">Full IB Diploma</span>
+            </div>
+            <p class="panel-copy">The track changes which totals the dashboard projects: IB points and diploma checks. The GPA is calculated from your included courses and stays the same on every track. Course-level rules still override anything detected from Alma.</p>
 
-        <form id="credentialsForm" class="settings-form">
-          <label class="field">
-            <span>Username</span>
-            <input id="usernameInput" name="username" type="text" autocomplete="username" placeholder="user">
-          </label>
-
-          <label class="field">
-            <span>Password</span>
-            <span class="password-wrap">
-              <input id="passwordInput" name="password" type="password" autocomplete="current-password" placeholder="Enter Alma password">
-              <button class="icon-button inline" id="togglePasswordButton" type="button" aria-label="Show password" title="Show password">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"></path>
-                  <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"></path>
-                </svg>
+            <div class="track-grid" id="trackSwitcher" role="radiogroup" aria-label="Academic track">
+              <button class="track-option" type="button" data-track="diploma" role="radio">
+                <span class="track-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="m3 9 9-5 9 5-9 5-9-5Z"/><path d="M6 11.5V16c2.7 2 9.3 2 12 0v-4.5"/><path d="M21 9v5"/></svg>
+                </span>
+                <span class="track-copy">
+                  <strong>Full Diploma</strong>
+                  <small>Six subjects, core points, and diploma conditions.</small>
+                </span>
               </button>
-            </span>
-          </label>
+              <button class="track-option" type="button" data-track="certificate" role="radio">
+                <span class="track-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="m8.5 13-1.7 7L12 17l5.2 3-1.7-7"/></svg>
+                </span>
+                <span class="track-copy">
+                  <strong>Certificate</strong>
+                  <small>Individual DP courses, no core or diploma checks.</small>
+                </span>
+              </button>
+              <button class="track-option" type="button" data-track="school" role="radio">
+                <span class="track-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M4 20V6l8-3 8 3v14"/><path d="M8 20v-6h8v6"/><path d="M8 9h.01M12 9h.01M16 9h.01"/></svg>
+                </span>
+                <span class="track-copy">
+                  <strong>School / MYP</strong>
+                  <small>School grading scale, MYP levels, and GPA only.</small>
+                </span>
+              </button>
+            </div>
 
-          <div class="form-actions">
-            <button class="primary-button" type="submit">Save Credentials</button>
-            <button class="secondary-button" id="clearCredentialsButton" type="button">Clear</button>
-          </div>
-        </form>
-      </section>
+            <div class="settings-grid">
+              <label class="field">
+                <span>IB-to-GPA conversion</span>
+                <select id="gpaPresetSelect"></select>
+                <small>IB does not publish an official GPA conversion. Pick the rule your school or target university uses.</small>
+              </label>
+              <label class="field">
+                <span>Target GPA</span>
+                <input id="targetGpaInput" type="number" min="0" max="4" step="0.05" placeholder="3.80">
+                <small>Used for planning and the dashboard target metric. Leave blank to hide it.</small>
+              </label>
+            </div>
 
-      <section class="panel" aria-labelledby="preferencesTitle">
-        <div class="panel-heading">
-          <h2 id="preferencesTitle">Class Preferences</h2>
-          <span id="classCountText">0 classes</span>
+            <label class="toggle-row">
+              <span class="toggle-copy">
+                <strong>Weight by credits</strong>
+                <small>Use the credit value on each course instead of equal weighting.</small>
+              </span>
+              <span class="switch">
+                <input id="weightCreditsInput" type="checkbox">
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </span>
+            </label>
+          </section>
+
+          <section class="panel" aria-labelledby="credentialsTitle">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Connection</p>
+                <h2 id="credentialsTitle">Alma credentials</h2>
+              </div>
+              <span class="panel-note" id="credentialsState">Not saved</span>
+            </div>
+            <p class="panel-copy">Credentials are stored in <code>chrome.storage.local</code> on this device. They are only typed into the Alma login page.</p>
+
+            <form id="credentialsForm" class="settings-form">
+              <label class="field">
+                <span>Username</span>
+                <input id="usernameInput" name="username" type="text" autocomplete="username" placeholder="Your Alma username">
+              </label>
+              <label class="field">
+                <span>Password</span>
+                <span class="password-wrap">
+                  <input id="passwordInput" name="password" type="password" autocomplete="current-password" placeholder="Your Alma password">
+                  <button class="icon-button" id="togglePasswordButton" type="button" aria-label="Show password" title="Show password">
+                    <span class="icon" data-icon="eye" aria-hidden="true"></span>
+                  </button>
+                </span>
+              </label>
+              <div class="form-actions">
+                <button class="primary-button" type="submit">Save credentials</button>
+                <button class="secondary-button" id="signInButton" type="button">Save &amp; sign in</button>
+                <button class="text-button" id="clearCredentialsButton" type="button">Clear</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="panel" aria-labelledby="coreTitle">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Diploma core</p>
+                <h2 id="coreTitle">TOK, EE &amp; CAS</h2>
+              </div>
+              <span class="core-points" id="corePointsBadge">0 bonus</span>
+            </div>
+            <p class="panel-copy">The core adds up to three points to the 42 subject points. CAS is a completion condition, not a grade. Toggle off any component you are not taking; certificate candidates can keep TOK or CAS without using the diploma bonus.</p>
+
+            <div class="settings-grid three">
+              <div class="core-field">
+                <label class="core-field-head" title="Toggle off if you are not taking TOK">
+                  <span>Theory of Knowledge</span>
+                  <span class="mini-check"><input id="tokEnabledInput" type="checkbox" aria-label="Include Theory of Knowledge"></span>
+                </label>
+                <select id="tokSelect">
+                  <option value="">Not set</option>
+                  <option>A</option><option>B</option><option>C</option><option>D</option><option>E</option>
+                </select>
+              </div>
+              <div class="core-field">
+                <label class="core-field-head" title="Toggle off if you are not taking the Extended Essay">
+                  <span>Extended Essay</span>
+                  <span class="mini-check"><input id="eeEnabledInput" type="checkbox" aria-label="Include Extended Essay"></span>
+                </label>
+                <select id="eeSelect">
+                  <option value="">Not set</option>
+                  <option>A</option><option>B</option><option>C</option><option>D</option><option>E</option>
+                </select>
+              </div>
+              <div class="core-field">
+                <label class="core-field-head" title="Toggle off if CAS is not part of your programme">
+                  <span>CAS</span>
+                  <span class="mini-check"><input id="casEnabledInput" type="checkbox" aria-label="Include CAS"></span>
+                </label>
+                <select id="casSelect">
+                  <option value="">Not set</option>
+                  <option value="complete">Complete</option>
+                  <option value="incomplete">Not complete</option>
+                </select>
+              </div>
+            </div>
+            <div class="core-detected" id="coreDetected"></div>
+            <div class="core-explainer" id="coreExplainer">Set TOK and EE to calculate the core bonus.</div>
+          </section>
         </div>
-        <div class="preference-list" id="preferenceList"></div>
-        <button class="secondary-button full" id="resetPreferencesButton" type="button">Reset Class Preferences</button>
+
+        <div class="column">
+          <section class="panel summary-panel" aria-labelledby="summaryTitle">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Live projection</p>
+                <h2 id="summaryTitle">Current standing</h2>
+              </div>
+              <span class="badge" id="summaryBadge">—</span>
+            </div>
+            <div class="summary-hero">
+              <div>
+                <span class="summary-label">GPA</span>
+                <strong class="summary-value" id="summaryGpa">—</strong>
+                <span class="summary-sub" id="summaryGpaSub">of 4.0</span>
+              </div>
+              <div class="summary-split">
+                <div><span>Average</span><strong id="summaryAverage">—</strong></div>
+                <div><span>IB points</span><strong id="summaryIb">—</strong></div>
+                <div><span>Included</span><strong id="summaryIncluded">—</strong></div>
+              </div>
+            </div>
+            <div class="summary-bars" id="summaryBars"></div>
+            <p class="panel-copy small" id="summaryNote">Sync grades to see a projection.</p>
+          </section>
+
+          <section class="panel" aria-labelledby="dataTitle">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Your data</p>
+                <h2 id="dataTitle">Backup &amp; reset</h2>
+              </div>
+            </div>
+            <p class="panel-copy">Export a JSON snapshot before changing devices. Grades never leave this browser unless you export them.</p>
+            <div class="data-actions">
+              <button class="secondary-button full" id="exportButton" type="button">
+                <span class="icon" data-icon="download" aria-hidden="true"></span>
+                Export JSON
+              </button>
+              <button class="secondary-button full" id="importButton" type="button">
+                <span class="icon" data-icon="upload" aria-hidden="true"></span>
+                Import JSON
+              </button>
+              <input id="importInput" type="file" accept="application/json,.json" hidden>
+              <button class="text-button danger" id="clearGradesButton" type="button">Clear cached grades</button>
+              <button class="text-button danger" id="resetPreferencesButton" type="button">Reset class preferences</button>
+            </div>
+          </section>
+
+          <section class="panel note-panel">
+            <p class="eyebrow">How the math works</p>
+            <h2>Transparent by design</h2>
+            <p class="panel-copy small">CIC's published DP key is used for 1–7 grades: 7 = 93%+, 6 = 79–92%, 5 = 64–78%, 4 = 46–63%, 3 = 32–45%, 2 = 18–31%, 1 = 1–17%. MYP criteria are summed out of 32 and converted to the MYP 1–7 final grade. School percentages use the standard US letter bands.</p>
+            <p class="panel-copy small">The GPA is a credit-weighted average of included courses. IB points are a projection, not an official IB result. Verify high-stakes decisions against your school's report card.</p>
+          </section>
+        </div>
+      </div>
+
+      <section class="panel credit-panel" aria-labelledby="creditTitle">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Graduation planner</p>
+            <h2 id="creditTitle">Credit requirements</h2>
+          </div>
+          <span class="panel-note" id="creditTotalBadge">0 / 24 credits</span>
+        </div>
+        <p class="panel-copy">Each course's <strong>Credits</strong> field feeds this table. Assign a course to a subject area in the course rules below, or use the CIC default 24-credit plan from the school's graduation table.</p>
+
+        <div class="credit-callout hidden" id="creditSetupCallout">
+          <div>
+            <strong>First time here?</strong>
+            <span>Use CIC's table as a starting point, then edit any number you need.</span>
+          </div>
+          <button class="primary-button small" id="useCicDefaultsButton" type="button">Use CIC defaults</button>
+        </div>
+
+        <div class="credit-table" id="creditTable"></div>
+        <div class="credit-year-table" id="creditYearTable"></div>
+        <div class="credit-actions">
+          <button class="secondary-button" id="saveCreditPlanButton" type="button">Save credit plan</button>
+          <button class="text-button" id="resetCreditPlanButton" type="button">Reset to CIC table</button>
+        </div>
+        <p class="footnote">CIC's table totals 24 credits: 4 English, 3 Science, 3 Math, 3 Social Studies, 3 Foreign Language, 2 Fine &amp; Performing Arts, 2 PE/Health, and 4 Electives. The 0.5 / 0.5 notation means 0.5 credit per semester.</p>
       </section>
+
+      <section class="panel courses-panel" aria-labelledby="coursesTitle">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Course rules</p>
+            <h2 id="coursesTitle">Classes</h2>
+          </div>
+          <div class="panel-actions">
+            <span class="panel-note" id="courseCount">0 classes</span>
+            <button class="secondary-button small" id="autoMapCreditsButton" type="button">Auto-detect credits</button>
+          </div>
+        </div>
+        <p class="panel-copy">Subject groups (IB DP/MYP), CIC credit areas, and credits are detected from each Alma course name. Auto credits use the course's semesters at 0.5 credit each. Advisors, homerooms, and study blocks are skipped automatically. Programme controls IB eligibility and diploma/certificate points; GPA always follows the course's actual grading scale. Turn off <strong>Auto credits</strong> to override a value. The <strong>Counts for diploma</strong> switch only affects IB projections.</p>
+        <div class="course-list" id="courseList"></div>
+      </section>
+
+      <section class="panel aliases-panel" aria-labelledby="aliasesTitle">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Recognition</p>
+            <h2 id="aliasesTitle">Custom subject rules</h2>
+          </div>
+          <span class="panel-note">Optional</span>
+        </div>
+        <p class="panel-copy">Course names are matched against the IB DP/MYP subject groups and CIC subject areas automatically. Add a keyword rule only when your school uses a name the built-in list does not recognize; custom rules are checked first.</p>
+        <div class="alias-form">
+          <input id="aliasKeywordInput" type="text" placeholder="e.g. Theory of Knowledge" aria-label="Course-name keyword to detect">
+          <select id="aliasAreaSelect" aria-label="Credit area for custom rule"></select>
+          <button class="secondary-button" id="addAliasButton" type="button">Add rule</button>
+        </div>
+        <div class="alias-list" id="aliasList"></div>
+        <details class="ib-reference" id="ibReference">
+          <summary>IB subject groups used for detection</summary>
+          <div class="ib-reference-body" id="ibReferenceBody"></div>
+        </details>
+      </section>
+
+      <footer class="options-footer">
+        <span>Alma Gradebook v2.0 · local-first</span>
+        <button class="text-button" id="openPopupButton" type="button">Open dashboard</button>
+      </footer>
 
       <section class="notice hidden" id="notice" role="status"></section>
     </main>
 
-    <template id="emptyPreferencesTemplate">
+    <template id="emptyCoursesTemplate">
       <div class="empty-state">
-        <div class="empty-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <path d="M12 3 19 7v10l-7 4-7-4V7l7-4Z"></path>
-            <path d="M8.5 10h7M8.5 14h5"></path>
-          </svg>
-        </div>
+        <div class="empty-mark" aria-hidden="true"><span class="icon" data-icon="book"></span></div>
         <h3>No cached classes yet</h3>
-        <p>Refresh the popup after logging in to populate class overrides.</p>
+        <p>Open the dashboard and sync once. Course rules will appear here.</p>
       </div>
     </template>
 
+    <script src="shared/model.js"></script>
     <script src="options.js"></script>
   </body>
 </html>

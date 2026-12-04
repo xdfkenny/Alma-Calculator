@@ -3,143 +3,286 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ALMA Calculator</title>
+    <title>Alma Gradebook</title>
     <link rel="stylesheet" href="popup.css">
   </head>
   <body>
-    <main class="popup-shell" aria-live="polite">
-      <div class="frost-noise" aria-hidden="true"></div>
-
-      <header class="popup-header">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 48 48" role="img">
-            <path d="M24 3 42.2 13.5v21L24 45 5.8 34.5v-21L24 3Z"></path>
-            <path d="M24 11v26M13.5 17.5l21 13M34.5 17.5l-21 13M16 24h16"></path>
-          </svg>
+    <main class="app-shell" aria-live="polite">
+      <header class="app-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40">
+              <path class="brand-filled" d="M20 3.5 35.5 12v16L20 36.5 4.5 28V12L20 3.5Z"></path>
+              <path d="M20 9.5v21M12 15.5l16 10M28 15.5l-16 10M14.5 20h11"></path>
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <h1>Alma Gradebook</h1>
+            <p id="syncMeta">Your IB dashboard</p>
+          </div>
         </div>
-        <div>
-          <h1>ALMA Calculator</h1>
-          <p id="lastSyncText">Soft Cryo Alma dashboard</p>
-        </div>
-        <button class="icon-button" id="optionsButton" type="button" aria-label="Open options" title="Open options">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 15.5A3.5 3.5 0 1 0 12 8a3.5 3.5 0 0 0 0 7.5Z"></path>
-            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2a2 2 0 1 1-4 0V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1A2 2 0 1 1 4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.4 7A2 2 0 1 1 7.2 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1A2 2 0 1 1 20 7.2l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.8 1Z"></path>
-          </svg>
-        </button>
-        <div class="snowfall" aria-hidden="true">
-          <i></i><i></i><i></i><i></i><i></i>
+        <div class="header-actions">
+          <button class="icon-button" id="almaButton" type="button" aria-label="Open Alma" title="Open Alma">
+            <span class="icon" data-icon="external" aria-hidden="true"></span>
+          </button>
+          <button class="icon-button" id="syncIconButton" type="button" aria-label="Sync grades" title="Sync grades">
+            <span class="icon" data-icon="refresh" aria-hidden="true"></span>
+          </button>
+          <button class="icon-button" id="optionsButton" type="button" aria-label="Open settings" title="Open settings">
+            <span class="icon" data-icon="settings" aria-hidden="true"></span>
+          </button>
         </div>
       </header>
 
-      <section class="status-row" aria-label="Connection status">
+      <section class="connection-strip" aria-label="Connection status">
         <span class="status-pill" id="statusPill">
           <span class="status-dot"></span>
           <span id="statusText">Idle</span>
         </span>
-        <button class="icon-button sync-button" id="syncIconButton" type="button" aria-label="Refresh grades" title="Refresh grades">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M21 12a9 9 0 0 1-15.3 6.4L3 16"></path>
-            <path d="M3 16v5h5"></path>
-            <path d="M3 12A9 9 0 0 1 18.3 5.6L21 8"></path>
-            <path d="M21 8V3h-5"></path>
-          </svg>
-        </button>
+        <span class="year-pill" id="yearPill">No year</span>
+        <span class="status-detail" id="statusDetail"></span>
       </section>
 
       <section class="message-banner hidden" id="messageBanner" role="status"></section>
 
-      <section class="stats-grid" aria-label="Grade summary">
-        <article class="stat-card">
-          <div class="stat-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Z"></path>
-              <path d="M12 8v8M8.5 10l7 4M15.5 10l-7 4"></path>
-            </svg>
+      <nav class="tabs" role="tablist" aria-label="Gradebook sections">
+        <button class="tab is-active" id="tab-overview" data-tab="overview" role="tab" aria-selected="true" aria-controls="panel-overview" type="button">Overview</button>
+        <button class="tab" id="tab-classes" data-tab="classes" role="tab" aria-selected="false" aria-controls="panel-classes" type="button">
+          Classes <span class="tab-count" id="classTabCount">0</span>
+        </button>
+        <button class="tab" id="tab-ib" data-tab="ib" role="tab" aria-selected="false" aria-controls="panel-ib" type="button">IB</button>
+        <button class="tab" id="tab-years" data-tab="years" role="tab" aria-selected="false" aria-controls="panel-years" type="button">Years</button>
+      </nav>
+
+      <section class="tab-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+        <article class="hero-card">
+          <div class="hero-copy">
+            <p class="eyebrow">Unweighted GPA</p>
+            <div class="hero-number">
+              <span id="gpaStat">—</span>
+              <span class="hero-scale">/ 4.0</span>
+            </div>
+            <p class="hero-caption" id="gpaDelta">No previous year</p>
           </div>
-          <span class="stat-number" id="gpaStat">--</span>
-          <span class="stat-label">GPA</span>
-        </article>
-        <article class="stat-card">
-          <div class="stat-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M4 19V5"></path>
-              <path d="M8 19v-7"></path>
-              <path d="M12 19V9"></path>
-              <path d="M16 19v-4"></path>
-              <path d="M20 19V7"></path>
-            </svg>
+          <div class="gpa-ring" id="gpaRing" role="img" aria-label="GPA index">
+            <div class="gpa-ring-inner">
+              <strong id="ringValue">—</strong>
+              <span>GPA index</span>
+            </div>
           </div>
-          <span class="stat-number" id="avgStat">--</span>
-          <span class="stat-label">Average</span>
         </article>
-        <article class="stat-card">
-          <div class="stat-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"></path>
-              <path d="M8 8h8M8 12h8M8 16h5"></path>
-            </svg>
+
+        <section class="track-card" aria-label="Academic track">
+          <div class="track-heading">
+            <span>Academic track</span>
+            <span class="muted" id="trackHint">IB Diploma Programme</span>
           </div>
-          <span class="stat-number" id="classStat">0</span>
-          <span class="stat-label">Classes</span>
-        </article>
-        <article class="stat-card">
-          <div class="stat-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 21s7-4.4 7-11V5l-7-3-7 3v5c0 6.6 7 11 7 11Z"></path>
-              <path d="m9 12 2 2 4-5"></path>
-            </svg>
+          <div class="segmented" id="trackSwitcher" role="radiogroup" aria-label="Academic track">
+            <button type="button" data-track="diploma" role="radio">Full Diploma</button>
+            <button type="button" data-track="certificate" role="radio">Certificate</button>
+            <button type="button" data-track="school" role="radio">School</button>
           </div>
-          <span class="stat-number" id="includedStat">0</span>
-          <span class="stat-label">Included</span>
+          <p class="track-note">GPA is the same on every track. Switching only changes IB points and diploma checks.</p>
+        </section>
+
+        <section class="setup-card hidden" id="setupCard">
+          <div class="setup-icon" aria-hidden="true"><span class="icon" data-icon="award"></span></div>
+          <div class="setup-copy">
+            <p class="eyebrow">First-time setup</p>
+            <h2>Plan your graduation credits</h2>
+            <p>Start with CIC's 24-credit table or enter your own subject requirements.</p>
+          </div>
+          <button class="secondary-button small" id="setupCreditsButton" type="button">Set up</button>
+        </section>
+
+        <section class="metric-grid" aria-label="Key metrics">
+          <article class="metric-card">
+            <span class="metric-label">Average</span>
+            <strong class="metric-value" id="avgStat">—</strong>
+            <span class="metric-foot" id="avgFoot">Across included classes</span>
+          </article>
+          <article class="metric-card accent-card">
+            <span class="metric-label">IB points</span>
+            <strong class="metric-value" id="ibPointsStat">—</strong>
+            <span class="metric-foot" id="ibPointsFoot">Subjects + core</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Included</span>
+            <strong class="metric-value" id="includedStat">0</strong>
+            <span class="metric-foot" id="includedFoot">of 0 classes</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Grade average</span>
+            <strong class="metric-value" id="gradeAvgStat">—</strong>
+            <span class="metric-foot" id="gradeAvgFoot">official 1–7</span>
+            <span class="metric-estimate" id="gradeAvgEstimate"></span>
+          </article>
+        </section>
+
+        <article class="diploma-card" id="diplomaCard">
+          <div class="card-topline">
+            <div>
+              <p class="eyebrow">Full diploma projection</p>
+              <h2 class="diploma-points"><span id="diplomaPoints">—</span><small id="diplomaMax">/ 45</small></h2>
+            </div>
+            <span class="badge" id="diplomaBadge">—</span>
+          </div>
+          <div class="progress-track" aria-hidden="true"><span id="diplomaProgress"></span></div>
+          <p class="diploma-note" id="diplomaNote">Add DP courses to project your diploma points.</p>
+          <div class="check-chips" id="diplomaChips"></div>
+          <button class="link-button" id="openIbTab" type="button">Open IB breakdown <span class="icon" data-icon="arrow-right" aria-hidden="true"></span></button>
         </article>
+
+        <article class="trend-card">
+          <div class="card-heading">
+            <div>
+              <p class="eyebrow">School years</p>
+              <h2>GPA trend</h2>
+            </div>
+            <span class="delta-chip" id="trendDelta">—</span>
+          </div>
+          <div class="sparkline" id="sparkline" aria-label="GPA by school year"></div>
+        </article>
+
+        <section class="mini-classes" aria-labelledby="topClassesTitle">
+          <div class="section-heading">
+            <h2 id="topClassesTitle">Course snapshot</h2>
+            <button class="link-button compact" id="viewAllClasses" type="button">All classes</button>
+          </div>
+          <div class="mini-list" id="overviewClasses"></div>
+        </section>
       </section>
 
-      <section class="classes-section" aria-labelledby="classesTitle">
-        <div class="section-heading">
-          <h2 id="classesTitle">Classes</h2>
-          <span id="classCountText">0 found</span>
+      <section class="tab-panel hidden" id="panel-classes" role="tabpanel" aria-labelledby="tab-classes">
+        <div class="section-heading top-heading">
+          <div>
+            <p class="eyebrow">Your courses</p>
+            <h2>Classes</h2>
+          </div>
+          <span class="muted" id="classCountText">0 classes</span>
         </div>
         <div class="class-list" id="classList"></div>
       </section>
 
-      <section class="years-section" aria-labelledby="yearsTitle">
-        <div class="section-heading">
-          <h2 id="yearsTitle">Years</h2>
-          <span id="yearDeltaText">No comparison</span>
+      <section class="tab-panel hidden" id="panel-ib" role="tabpanel" aria-labelledby="tab-ib">
+        <div class="section-heading top-heading">
+          <div>
+            <p class="eyebrow">Diploma Programme</p>
+            <h2>IB breakdown</h2>
+          </div>
+          <span class="badge" id="ibStatusBadge">—</span>
         </div>
-        <div class="year-comparison" id="yearComparison"></div>
+
+        <article class="ib-hero" id="ibHero">
+          <div>
+            <span class="metric-label">Projected total</span>
+            <strong class="ib-total" id="ibTotal">—</strong>
+            <span class="muted" id="ibTotalFoot">of 45 points</span>
+          </div>
+          <div class="ib-split">
+            <div><span class="muted">Subjects</span><strong id="ibSubjectsPoints">—</strong></div>
+            <div><span class="muted">Core</span><strong id="ibCorePoints">—</strong></div>
+            <div><span class="muted">Average</span><strong id="ibAverage">—</strong></div>
+          </div>
+        </article>
+
+        <article class="core-card">
+          <div class="card-heading">
+            <h2>Core</h2>
+            <span class="muted">TOK + EE = up to 3 points</span>
+          </div>
+          <div class="core-grid">
+            <div class="core-field">
+              <label class="core-field-head" title="Toggle off if you are not taking TOK">
+                <span>Theory of Knowledge</span>
+                <span class="mini-check"><input id="tokEnabledInput" type="checkbox" aria-label="Include Theory of Knowledge"></span>
+              </label>
+              <select id="tokSelect">
+                <option value="">Not set</option>
+                <option>A</option><option>B</option><option>C</option><option>D</option><option>E</option>
+              </select>
+            </div>
+            <div class="core-field">
+              <label class="core-field-head" title="Toggle off if you are not taking the Extended Essay">
+                <span>Extended Essay</span>
+                <span class="mini-check"><input id="eeEnabledInput" type="checkbox" aria-label="Include Extended Essay"></span>
+              </label>
+              <select id="eeSelect">
+                <option value="">Not set</option>
+                <option>A</option><option>B</option><option>C</option><option>D</option><option>E</option>
+              </select>
+            </div>
+            <div class="core-field">
+              <label class="core-field-head" title="Toggle off if CAS is not part of your programme">
+                <span>CAS</span>
+                <span class="mini-check"><input id="casEnabledInput" type="checkbox" aria-label="Include CAS"></span>
+              </label>
+              <select id="casSelect">
+                <option value="">Not set</option>
+                <option value="complete">Complete</option>
+                <option value="incomplete">Not complete</option>
+              </select>
+            </div>
+          </div>
+          <p class="core-detected" id="coreDetected"></p>
+        </article>
+
+        <section class="ib-subjects-section" aria-labelledby="ibSubjectsTitle">
+          <div class="section-heading">
+            <h2 id="ibSubjectsTitle">Subjects</h2>
+            <span class="muted" id="ibSubjectCount">0 counted</span>
+          </div>
+          <div class="ib-subjects" id="ibSubjects"></div>
+          <p class="footnote">Grades are Alma's in-progress mastery levels. Mark three HL and three SL courses to satisfy the diploma shape.</p>
+        </section>
+
+        <section class="checklist" id="ibChecklist" aria-label="Diploma requirements"></section>
+
+        <section class="certificate-card hidden" id="certificateCard">
+          <p class="eyebrow">Course certificate</p>
+          <p class="certificate-copy" id="certificateCopy">No certificate subjects yet.</p>
+        </section>
       </section>
 
-      <footer class="actions">
+      <section class="tab-panel hidden" id="panel-years" role="tabpanel" aria-labelledby="tab-years">
+        <div class="section-heading top-heading">
+          <div>
+            <p class="eyebrow">Progress over time</p>
+            <h2>School years</h2>
+          </div>
+          <button class="secondary-button small" id="compareButton" type="button">Compare</button>
+        </div>
+        <div class="year-list" id="yearList"></div>
+        <p class="footnote">Comparison uses the same grade rules for every year. MYP years show criterion percentages; GPA is the comparable metric across programmes. A missing grade is shown as a dash rather than zero.</p>
+      </section>
+
+      <footer class="app-footer">
         <button class="primary-button" id="syncButton" type="button">
           <span class="button-spinner hidden" aria-hidden="true"></span>
-          <span id="syncButtonText">Recalculate</span>
+          <span id="syncButtonText">Sync grades</span>
         </button>
-        <button class="secondary-button" id="compareButton" type="button">Years</button>
-        <button class="secondary-button compact" id="almaButton" type="button" aria-label="Go to Alma" title="Go to Alma">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 17 17 7"></path>
-            <path d="M8 7h9v9"></path>
-          </svg>
-        </button>
+        <button class="text-button" id="loginButton" type="button">Log in to Alma</button>
       </footer>
-      <button class="text-button" id="loginButton" type="button">Log in to Alma</button>
     </main>
 
     <template id="emptyStateTemplate">
       <div class="empty-state">
-        <div class="empty-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <path d="M12 3 19 7v10l-7 4-7-4V7l7-4Z"></path>
-            <path d="M9 9h6M9 13h4"></path>
-          </svg>
-        </div>
+        <div class="empty-mark" aria-hidden="true"><span class="icon" data-icon="book"></span></div>
         <h3>No grade data yet</h3>
-        <p>Log in, then refresh to collect Alma mastery grades.</p>
+        <p>Open Alma and sync your classes. Grades stay on this device.</p>
+        <button class="secondary-button" data-action="sync-empty" type="button">Sync now</button>
       </div>
     </template>
 
+    <template id="emptyYearsTemplate">
+      <div class="empty-state">
+        <div class="empty-mark" aria-hidden="true"><span class="icon" data-icon="chart"></span></div>
+        <h3>No year snapshots</h3>
+        <p>Run <strong>Compare</strong> once to store this year and read past Alma years.</p>
+      </div>
+    </template>
+
+    <script src="shared/model.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
