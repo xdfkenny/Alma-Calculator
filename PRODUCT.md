@@ -6,11 +6,11 @@ product
 
 ## Users
 
-Students who use Alma to check mastery grades, GPA, class progress, and school-year performance from a Chrome extension popup. They open it during homework, planning, or grade checks and need quick answers without digging through Alma pages.
+IB Diploma, IB Certificate, MYP, and school-level students at Colegio Internacional de Caracas who use Alma to check mastery grades, GPA, IB points, graduation credits, and school-year progress from a Chrome extension popup.
 
 ## Product Purpose
 
-ALMA Calculator turns Alma grade data into a compact student dashboard. Success means a student can see current GPA, averages, semester or term performance, weak areas, and priority classes quickly enough to decide what to study or ask a teacher about next.
+ALMA Gradebook turns Alma grade data into a compact, local-first academic dashboard. Success means a student can see the GPA, 1–7 grade average, IB points, diploma/certificate status, and cumulative graduation credits quickly, then decide what to improve next.
 
 ## Brand Personality
 
@@ -26,7 +26,10 @@ Avoid marketing-page composition, decorative clutter, huge hero sections, and da
 - Keep dense academic data scannable inside a small popup.
 - Make privacy and local storage behavior clear by design.
 - Preserve the soft cryo identity while prioritizing legibility.
-- Support planning across classes, criteria, semesters, and years.
+- Support full diploma, certificate, MYP, and school-level tracks without pretending they are the same.
+- Use official CIC grading bands and never invent a grade between bands.
+- Treat graduation credits as cumulative across Grade 9–12, not as a single-year total.
+- Detect IB subject groups and CIC credit areas from Alma course names so students do not have to map every course manually.
 
 ## Accessibility & Inclusion
 
