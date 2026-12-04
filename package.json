@@ -4,6 +4,10 @@
   "private": true,
   "description": "Local-first Alma dashboard for IB Diploma, certificate, MYP, and school-level GPA calculations.",
   "scripts": {
-    "test": "node --test tests/model.test.js"
+    "test": "node --test tests/model.test.js",
+    "badges": "node scripts/update-badges.mjs"
+  },
+  "devDependencies": {
+    "badge-maker": "^6.0.0"
   }
 }

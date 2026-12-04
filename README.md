@@ -7,15 +7,16 @@
 **A local-first Alma dashboard for IB Diploma, IB Certificate, MYP, and CIC graduation credits.**
 
 <p>
-  <a href="https://developer.chrome.com/docs/extensions/develop/migrate"><img src="assets/badges/chrome-mv3.png" alt="Chrome MV3" height="30" /></a>
-  <a href="manifest.json"><img src="assets/badges/version.png" alt="Version 2.0.0" height="30" /></a>
-  <a href="tests/model.test.js"><img src="assets/badges/tests.png" alt="33 tests passing" height="30" /></a>
-  <a href="LICENSE"><img src="assets/badges/license.png" alt="MIT license" height="30" /></a>
-  <a href="#privacy"><img src="assets/badges/privacy.png" alt="Local-first privacy" height="30" /></a>
+  <a href="https://developer.chrome.com/docs/extensions/develop/migrate"><img src="assets/badges/chrome-mv3.svg" alt="Chrome MV3" /></a>
+  <a href="manifest.json"><img src="assets/badges/version.svg" alt="Version 2.0.0" /></a>
+  <a href="tests/model.test.js"><img src="assets/badges/tests.svg" alt="33 tests passing" /></a>
+  <a href="LICENSE"><img src="assets/badges/license.svg" alt="MIT license" /></a>
+  <a href="#privacy"><img src="assets/badges/privacy.svg" alt="Local-first privacy" /></a>
 </p>
 
 <p>
-  <a href="https://github.com/xdfkenny/Alma-Calculator"><img src="assets/badges/github.png" alt="Alma Gradebook on GitHub" height="30" /></a>
+  <a href="https://github.com/xdfkenny/Alma-Calculator/stargazers"><img src="assets/badges/github-stars.svg" alt="GitHub stars" /></a>
+  <a href="https://github.com/xdfkenny/Alma-Calculator/issues"><img src="assets/badges/github-issues.svg" alt="GitHub issues" /></a>
 </p>
 
 [Overview](#overview) · [Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [How the math works](#how-the-math-works) · [Development](#development) · [Privacy](#privacy)
@@ -258,10 +259,13 @@ The extension is plain HTML, CSS, and JavaScript with no build step.
 
 ```bash
 npm test          # 33 model tests
+npm run badges    # regenerate the README badges (also runs the tests)
 node --test tests/model.test.js
 ```
 
 The shared calculation engine lives in [`shared/model.js`](shared/model.js) and is used by the service worker, popup, and options page. The Node test suite covers DP boundaries, MYP conversion, GPA weighting, certificate courses, core toggles, credit plans, year comparison, skipping rules, and track invariance.
+
+README badges are real shields.io-style SVGs generated locally with the official [`badge-maker`](https://www.npmjs.com/package/badge-maker) library. The [Refresh badges](.github/workflows/badges.yml) workflow reruns the tests, refreshes the version/stars/issues counts, and commits the SVGs on every push to `main`, daily, or on demand — so the badges never depend on `img.shields.io` being reachable.
 
 ### Project structure
 
@@ -275,6 +279,9 @@ popup.js                   Dashboard rendering and interactions
 options.html / options.css Settings UI
 options.js                 Settings, credit planner, custom rules, data tools
 tests/model.test.js        Node test suite
+scripts/update-badges.mjs  Local shields.io badge generator
+.github/workflows/         CI badge refresh workflow
+assets/badges/             Generated badge SVGs used in this README
 assets/branding/           README banner source and rendered PNG
 assets/screenshots/        Demo screenshots used in this README
 assets/icons/              Extension icons

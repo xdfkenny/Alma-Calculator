@@ -1,0 +1,58 @@
+name: Refresh badges
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "assets/badges/**"
+      - "README.md"
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: badges-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  badges:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate shields.io badges
+        id: badges
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/update-badges.mjs
+
+      - name: Commit refreshed badges
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/badges
+          if git diff --staged --quiet; then
+            echo "Badges are already current."
+          else
+            git commit -m "chore: refresh README badges [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Fail when the test suite fails
+        if: steps.badges.outcome == 'failure'
+        run: exit 1
