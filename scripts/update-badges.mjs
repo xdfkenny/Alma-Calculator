@@ -64,14 +64,20 @@ function inlineLogo(svg, name) {
     .replace(/<title>[\s\S]*?<\/title>/g, "")
     .replace(/^[\s\S]*?<svg[^>]*>/, "")
     .replace(/<\/svg>\s*$/, "");
+  const image = svg.match(/<image[^>]*\/>/);
+  if (!image) return svg;
+  const box = image[0].match(/x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/);
+  if (!box) return svg;
+  const [, x, y, width, height] = box;
+  const scale = `${Number(width) / 24} ${Number(height) / 24}`;
   return svg.replace(
-    /<image[^>]*\/>/,
-    `<g transform="translate(9 7) scale(0.583333)" fill="#fff">${source}</g>`
+    image[0],
+    `<g transform="translate(${x} ${y}) scale(${scale})" fill="#fff">${source}</g>`
   );
 }
 
 function writeBadge(file, format, iconName) {
-  const svg = makeBadge({ style: "for-the-badge", ...format });
+  const svg = makeBadge({ style: "flat-square", ...format });
   writeFileSync(join(OUTPUT, file), inlineLogo(svg, iconName));
 }
 
