@@ -6,14 +6,17 @@
 
 **A local-first Alma dashboard for IB Diploma, IB Certificate, MYP, and CIC graduation credits.**
 
-[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-4285F4?logo=googlechrome&logoColor=white&style=for-the-badge)](https://developer.chrome.com/docs/extensions/develop/migrate)
-[![Version](https://img.shields.io/badge/version-2.0.0-1E6F9F?style=for-the-badge)](manifest.json)
-[![Tests](https://img.shields.io/badge/tests-33%20passing-14795A?style=for-the-badge)](tests/model.test.js)
-[![License](https://img.shields.io/badge/license-MIT-40546A?style=for-the-badge)](LICENSE)
-[![Privacy](https://img.shields.io/badge/privacy-local--first-14795A?style=for-the-badge)](#privacy)
+<p>
+  <a href="https://developer.chrome.com/docs/extensions/develop/migrate"><img src="assets/badges/chrome-mv3.png" alt="Chrome MV3" height="30" /></a>
+  <a href="manifest.json"><img src="assets/badges/version.png" alt="Version 2.0.0" height="30" /></a>
+  <a href="tests/model.test.js"><img src="assets/badges/tests.png" alt="33 tests passing" height="30" /></a>
+  <a href="LICENSE"><img src="assets/badges/license.png" alt="MIT license" height="30" /></a>
+  <a href="#privacy"><img src="assets/badges/privacy.png" alt="Local-first privacy" height="30" /></a>
+</p>
 
-[![GitHub stars](https://img.shields.io/github/stars/xdfkenny/Alma-Calculator?style=flat-square&color=1E6F9F)](https://github.com/xdfkenny/Alma-Calculator/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/xdfkenny/Alma-Calculator?style=flat-square)](https://github.com/xdfkenny/Alma-Calculator/issues)
+<p>
+  <a href="https://github.com/xdfkenny/Alma-Calculator"><img src="assets/badges/github.png" alt="Alma Gradebook on GitHub" height="30" /></a>
+</p>
 
 [Overview](#overview) · [Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [How the math works](#how-the-math-works) · [Development](#development) · [Privacy](#privacy)
 
