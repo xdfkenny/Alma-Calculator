@@ -85,43 +85,43 @@ const manifest = JSON.parse(readFileSync(join(ROOT, "manifest.json"), "utf8"));
 const tests = runTests();
 const stats = await readStats();
 
-writeBadge("chrome-mv3.svg", {
+writeBadge("badge-chrome.svg", {
   label: "chrome",
   message: "MV3",
   color: "4285F4",
   logoBase64: logo("chrome.svg"),
 }, "chrome.svg");
-writeBadge("version.svg", {
+writeBadge("badge-version.svg", {
   label: "version",
   message: manifest.version,
   color: "1E6F9F",
   logoBase64: logo("git.svg"),
 }, "git.svg");
-writeBadge("tests.svg", {
+writeBadge("badge-tests.svg", {
   label: "tests",
   message: tests.ok ? `${tests.pass} passing` : `${tests.fail} failing`,
   color: tests.ok ? "14795A" : "C0392B",
   logoBase64: logo("actions.svg"),
 }, "actions.svg");
-writeBadge("license.svg", {
+writeBadge("badge-license.svg", {
   label: "license",
   message: "MIT",
   color: "40546A",
   logoBase64: logo("osi.svg"),
 }, "osi.svg");
-writeBadge("privacy.svg", {
+writeBadge("badge-privacy.svg", {
   label: "privacy",
   message: "local-first",
   color: "14795A",
   logoBase64: logo("shield.svg"),
 }, "shield.svg");
-writeBadge("github-stars.svg", {
+writeBadge("badge-stars.svg", {
   label: "github stars",
   message: String(stats.stars),
   color: "1E6F9F",
   logoBase64: logo("github.svg"),
 }, "github.svg");
-writeBadge("github-issues.svg", {
+writeBadge("badge-issues.svg", {
   label: "github issues",
   message: String(stats.issues),
   color: "B45309",
