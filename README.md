@@ -7,16 +7,16 @@
 **A local-first Alma dashboard for IB Diploma, IB Certificate, MYP, and CIC graduation credits.**
 
 <p>
-  <a href="https://developer.chrome.com/docs/extensions/develop/migrate"><img src="assets/badges/chrome-mv3.svg" alt="Chrome MV3" /></a>
-  <a href="manifest.json"><img src="assets/badges/version.svg" alt="Version 2.0.0" /></a>
-  <a href="tests/model.test.js"><img src="assets/badges/tests.svg" alt="33 tests passing" /></a>
-  <a href="LICENSE"><img src="assets/badges/license.svg" alt="MIT license" /></a>
+  <a href="https://developer.chrome.com/docs/extensions/develop/migrate"><img src="https://github.com/xdfkenny/Alma-Calculator/blob/main/assets/badges/chrome-mv3.svg?raw=true" alt="Chrome MV3" /></a>
+  <a href="manifest.json"><img src="https://github.com/xdfkenny/Alma-Calculator/blob/main/assets/badges/version.svg?raw=true" alt="Version 2.0.0" /></a>
+  <a href="tests/model.test.js"><img src="https://github.com/xdfkenny/Alma-Calculator/blob/main/assets/badges/tests.svg?raw=true" alt="33 tests passing" /></a>
+  <a href="LICENSE"><img src="https://github.com/xdfkenny/Alma-Calculator/blob/main/assets/badges/license.svg?raw=true" alt="MIT license" /></a>
 </p>
 
 <p>
-  <a href="#privacy"><img src="assets/badges/privacy.svg" alt="Local-first privacy" /></a>
-  <a href="https://github.com/xdfkenny/Alma-Calculator/stargazers"><img src="assets/badges/github-stars.svg" alt="GitHub stars" /></a>
-  <a href="https://github.com/xdfkenny/Alma-Calculator/issues"><img src="assets/badges/github-issues.svg" alt="GitHub issues" /></a>
+  <a href="#privacy"><img src="https://github.com/xdfkenny/Alma-Calculator/blob/main/assets/badges/privacy.svg?raw=true" alt="Local-first privacy" /></a>
+  <a href="https://github.com/xdfkenny/Alma-Calculator/stargazers"><img src="https://github.com/xdfkenny/Alma-Calculator/blob/main/assets/badges/github-stars.svg?raw=true" alt="GitHub stars" /></a>
+  <a href="https://github.com/xdfkenny/Alma-Calculator/issues"><img src="https://github.com/xdfkenny/Alma-Calculator/blob/main/assets/badges/github-issues.svg?raw=true" alt="GitHub issues" /></a>
 </p>
 
 [Overview](#overview) · [Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [How the math works](#how-the-math-works) · [Development](#development) · [Privacy](#privacy)
