@@ -11,10 +11,10 @@
   <a href="manifest.json"><img src="assets/badges/version.svg" alt="Version 2.0.0" /></a>
   <a href="tests/model.test.js"><img src="assets/badges/tests.svg" alt="33 tests passing" /></a>
   <a href="LICENSE"><img src="assets/badges/license.svg" alt="MIT license" /></a>
-  <a href="#privacy"><img src="assets/badges/privacy.svg" alt="Local-first privacy" /></a>
 </p>
 
 <p>
+  <a href="#privacy"><img src="assets/badges/privacy.svg" alt="Local-first privacy" /></a>
   <a href="https://github.com/xdfkenny/Alma-Calculator/stargazers"><img src="assets/badges/github-stars.svg" alt="GitHub stars" /></a>
   <a href="https://github.com/xdfkenny/Alma-Calculator/issues"><img src="assets/badges/github-issues.svg" alt="GitHub issues" /></a>
 </p>
